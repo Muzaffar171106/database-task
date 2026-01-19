@@ -1,5 +1,5 @@
 const express = require("express");
-const categoryRouter = require("./routes/appointmentRouter.js");
+const appointmentRouter = require("./routes/appointmentRouter.js");
 const userRouter = require("./routes/userRoutes.js");
 require('dotenv').config(); 
 

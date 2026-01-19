@@ -1,103 +1,33 @@
 const pool = require("../db.js");
-const { getAllElements } = require("./commonControllers.js");
 
-// GET ALL APPOINTMENTS
-exports.getAllAppointments = getAllElements("appointments");
-
-// CREATE APPOINTMENT
+// PATIENT CREATE APPOINTMENT
 exports.createAppointment = async (req, res) => {
   try {
-    const { userId, date, time, description, status } = req.body;
-    console.log(req.body);
+    const patient_id = req.user.id; // <-- MUHIM
+    const { doctor_id, appointment_date } = req.body;
 
-    if (!userId || !date || !time) {
-      return res.status(403).json({ message: "Majburiy maydonlar to‘ldirilmagan" });
+    if (!doctor_id || !appointment_date) {
+      return res.status(400).json({ message: "doctor_id va appointment_date majburiy" });
+    }
+
+    // (ixtiyoriy) doctor_id roli doctor ekanini tekshirish
+    const docCheck = await pool.query("SELECT id, role FROM users WHERE id=$1", [doctor_id]);
+    if (docCheck.rowCount === 0 || docCheck.rows[0].role !== "doctor") {
+      return res.status(400).json({ message: "doctor_id noto'g'ri (doctor emas)" });
     }
 
     const result = await pool.query(
       `
-      INSERT INTO appointments (userId, date, time, description, status)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO appointments (doctor_id, patient_id, appointment_date, status)
+      VALUES ($1, $2, $3, 'pending')
       RETURNING *
       `,
-      [userId, date, time, description || null, status || "pending"]
+      [doctor_id, patient_id, appointment_date]
     );
 
-    res.status(201).json(result.rows);
+    res.status(201).json(result.rows[0]);
   } catch (error) {
     console.log(error);
     res.status(500).json({ message: "Serverda xatolik" });
-  }
-};
-
-// DELETE APPOINTMENT
-exports.deleteAppointment = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const result = await pool.query(
-      "DELETE FROM appointments WHERE id=$1 RETURNING *",
-      [id]
-    );
-
-    if (result.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Appointment topilmadi",
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: result.rows,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
-
-// UPDATE APPOINTMENT
-exports.updateAppointment = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { userId, date, time, description, status } = req.body;
-
-    if (!userId || !date || !time || !status) {
-      return res.status(403).json({ message: "Barcha majburiy fieldlar kerak" });
-    }
-
-    const result = await pool.query(
-      `
-      UPDATE appointments
-      SET userId=$1,
-          date=$2,
-          time=$3,
-          description=$4,
-          status=$5
-      WHERE id=$6
-      RETURNING *
-      `,
-      [userId, date, time, description || null, status, id]
-    );
-
-    if (result.rowCount === 1) {
-      res.status(200).json({
-        success: true,
-        data: result.rows,
-      });
-    } else {
-      res.status(404).json({
-        success: false,
-        message: "Invalid id",
-      });
-    }
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
   }
 };
